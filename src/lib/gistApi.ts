@@ -93,6 +93,37 @@ export function getFilesByType(files: Record<string, GistFile>): {
   return result;
 }
 
+type InsertionTarget = {
+  pattern: RegExp;
+  position: 'before' | 'after';
+  matchedText?: string;
+};
+
+function insertWithFallback(
+  content: string,
+  snippet: string,
+  targets: readonly InsertionTarget[],
+  fallbackPosition: 'prepend' | 'append'
+): string {
+  for (const target of targets) {
+    const match = target.pattern.exec(content);
+
+    if (match?.index !== undefined) {
+      const matchedText = target.matchedText ?? match[0];
+      const beforeMatch = content.slice(0, match.index);
+      const afterMatch = content.slice(match.index + match[0].length);
+
+      return target.position === 'before'
+        ? `${beforeMatch}${snippet}${matchedText}${afterMatch}`
+        : `${beforeMatch}${matchedText}${snippet}${afterMatch}`;
+    }
+  }
+
+  return fallbackPosition === 'prepend'
+    ? `${snippet}${content}`
+    : `${content}${snippet}`;
+}
+
 export function assemblePreviewHtml(
   htmlContent: string,
   cssFiles: GistFile[],
@@ -107,16 +138,27 @@ export function assemblePreviewHtml(
     let result = htmlContent;
 
     if (cssContent && !result.includes(cssContent)) {
-      result = result.replace(
-        /<\/head>/i,
-        `<style>${cssContent}</style></head>`
+      result = insertWithFallback(
+        result,
+        `<style>${cssContent}</style>`,
+        [
+          { pattern: /<\/head>/i, position: 'before', matchedText: '</head>' },
+          { pattern: /<body\b[^>]*>/i, position: 'before' },
+          { pattern: /<html\b[^>]*>/i, position: 'after' },
+        ],
+        'prepend'
       );
     }
 
     if (jsContent && !result.includes(jsContent)) {
-      result = result.replace(
-        /<\/body>/i,
-        `<script>${jsContent}</script></body>`
+      result = insertWithFallback(
+        result,
+        `<script>${jsContent}</script>`,
+        [
+          { pattern: /<\/body>/i, position: 'before', matchedText: '</body>' },
+          { pattern: /<\/html>/i, position: 'before' },
+        ],
+        'append'
       );
     }
 

@@ -13,6 +13,16 @@ Specifications serve as the **source of truth** for how features should work. AI
 | [TECH_SPECS.md](../TECH_SPECS.md) | Comprehensive technical architecture and implementation details |
 | [PRD.md](../PRD.md) | Product requirements and design decisions |
 
+## HTML Preview Assembly
+
+When a gist already contains an `<html>` element, sibling CSS and JavaScript
+files must still be injected if conventional closing tags are missing. CSS
+insertion prefers `</head>`, then the opening `<body>`, then the opening
+`<html>`, and finally the start of the document. JavaScript insertion prefers
+`</body>`, then `</html>`, and finally the end of the document. Existing inline
+content is not duplicated, and the full-document wrapper for content without
+an `<html>` element remains unchanged.
+
 ## When to Create a Spec
 
 Create a new spec when:

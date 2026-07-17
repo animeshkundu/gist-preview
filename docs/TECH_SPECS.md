@@ -218,8 +218,12 @@ function getLanguageFromExtension(ext: string): string
 **HTML Assembly Logic**:
 ```
 If HTML has <html> structure:
-  - Inject CSS into <style> before </head>
-  - Inject JS into <script> before </body>
+  - Inject non-duplicate CSS into <style> before </head>
+  - If </head> is absent, inject CSS before the opening <body>, after the
+    opening <html>, or at the start of the document, in that order
+  - Inject non-duplicate JS into <script> before </body>
+  - If </body> is absent, inject JS before </html> or append it to the
+    document, in that order
 Else:
   - Wrap in full HTML document
   - Add CSS in <style>
