@@ -12,6 +12,7 @@ Specifications serve as the **source of truth** for how features should work. AI
 |------|-------------|
 | [TECH_SPECS.md](../TECH_SPECS.md) | Comprehensive technical architecture and implementation details |
 | [PRD.md](../PRD.md) | Product requirements and design decisions |
+| [content-renderer.md](content-renderer.md) | Sandboxed preview rendering and code-block copy controls |
 
 ## HTML Preview Assembly
 

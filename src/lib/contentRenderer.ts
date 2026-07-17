@@ -7,8 +7,120 @@ marked.setOptions({
   breaks: true,
 });
 
+const COPY_BUTTON_STYLES = `
+    .copy-code-button {
+      flex: none;
+      padding: 0.4375rem 0.625rem;
+      border: 1px solid var(--copy-button-accent, #6366f1);
+      border-radius: 0.375rem;
+      background: rgba(15, 23, 42, 0.72);
+      color: var(--copy-button-accent, #6366f1);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .copy-code-button:hover,
+    .copy-code-button:focus-visible {
+      background: rgba(30, 41, 59, 0.95);
+      color: #f8fafc;
+      outline: none;
+    }
+
+    .copy-code-button:focus-visible {
+      box-shadow: 0 0 0 2px var(--copy-button-accent, #6366f1);
+    }
+
+    .copy-code-button.copied {
+      background: var(--copy-button-accent, #6366f1);
+      color: #0f172a;
+    }
+`;
+
+function buildCopyButton(payload: string): string {
+  return `<button type="button" class="copy-code-button" aria-label="Copy code" data-copy-payload="${escapeHtml(payload)}">Copy</button>`;
+}
+
+function copyButtonRuntime(): string {
+  return `<script>
+    (() => {
+      const copyTimers = new WeakMap();
+
+      document.addEventListener('click', async (event) => {
+        if (!(event.target instanceof Element)) return;
+
+        const button = event.target.closest('.copy-code-button');
+        if (!(button instanceof HTMLButtonElement)) return;
+
+        const payload = button.getAttribute('data-copy-payload') || '';
+        let copied = false;
+
+        try {
+          if (!navigator.clipboard) {
+            throw new Error('Clipboard API unavailable');
+          }
+          await navigator.clipboard.writeText(payload);
+          copied = true;
+        } catch (clipboardError) {
+          const textarea = document.createElement('textarea');
+          textarea.value = payload;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          textarea.style.pointerEvents = 'none';
+          document.body.appendChild(textarea);
+
+          try {
+            textarea.select();
+            textarea.setSelectionRange(0, textarea.value.length);
+            copied = document.execCommand('copy');
+          } catch (fallbackError) {
+            console.error('Unable to copy code', clipboardError, fallbackError);
+          } finally {
+            textarea.remove();
+          }
+        }
+
+        if (!copied) {
+          console.error('Unable to copy code');
+          return;
+        }
+
+        const existingTimer = copyTimers.get(button);
+        if (existingTimer) window.clearTimeout(existingTimer);
+
+        button.textContent = 'Copied';
+        button.classList.add('copied');
+        button.setAttribute('aria-label', 'Code copied');
+
+        const timer = window.setTimeout(() => {
+          button.textContent = 'Copy';
+          button.classList.remove('copied');
+          button.setAttribute('aria-label', 'Copy code');
+          copyTimers.delete(button);
+        }, 1600);
+
+        copyTimers.set(button, timer);
+      });
+    })();
+  </script>`;
+}
+
 export function renderMarkdownToHtml(content: string): string {
-  const htmlContent = marked.parse(content, { async: false }) as string;
+  const renderer = new marked.Renderer();
+  renderer.code = ({ text, lang }) => {
+    const language = lang?.match(/^\S+/)?.[0];
+    const languageClass = language ? ` class="language-${escapeHtml(language)}"` : '';
+    const displayText = `${text.replace(/\n$/, '')}\n`;
+
+    return `<div class="code-block-wrapper"><pre><code${languageClass}>${escapeHtml(displayText)}</code></pre>${buildCopyButton(text)}</div>\n`;
+  };
+
+  const htmlContent = marked.parse(content, { async: false, renderer }) as string;
   
   return `<!DOCTYPE html>
 <html lang="en">
@@ -97,6 +209,23 @@ export function renderMarkdownToHtml(content: string): string {
       color: #e2e8f0;
       line-height: 1.6;
     }
+
+    .code-block-wrapper {
+      --copy-button-accent: #6366f1;
+      position: relative;
+      margin: 1.5rem 0;
+    }
+
+    .code-block-wrapper .copy-code-button {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+    }
+
+    .code-block-wrapper pre {
+      margin: 0;
+      padding-right: 5.5rem;
+    }
     
     blockquote {
       border-left: 4px solid #6366f1;
@@ -166,10 +295,13 @@ export function renderMarkdownToHtml(content: string): string {
       margin-right: 0.5rem;
       accent-color: #6366f1;
     }
+
+${COPY_BUTTON_STYLES}
   </style>
 </head>
 <body>
   <div class="markdown-body">${htmlContent}</div>
+  ${copyButtonRuntime()}
 </body>
 </html>`;
 }
@@ -228,6 +360,7 @@ export function renderCodeToHtml(content: string, filename: string): string {
     }
     
     .code-header {
+      --copy-button-accent: #6366f1;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -266,6 +399,13 @@ export function renderCodeToHtml(content: string, filename: string): string {
       color: #a5b4fc;
       text-transform: uppercase;
       letter-spacing: 0.05em;
+    }
+
+    .header-actions {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 0.75rem;
     }
     
     .code-container {
@@ -327,6 +467,8 @@ export function renderCodeToHtml(content: string, filename: string): string {
     ::-webkit-scrollbar-thumb:hover {
       background: rgba(99, 102, 241, 0.5);
     }
+
+${COPY_BUTTON_STYLES}
   </style>
 </head>
 <body>
@@ -341,12 +483,16 @@ export function renderCodeToHtml(content: string, filename: string): string {
       </svg>
       <span class="file-name">${escapeHtml(filename)}</span>
     </div>
-    <span class="language-badge">${language}</span>
+    <div class="header-actions">
+      <span class="language-badge">${language}</span>
+      ${buildCopyButton(content)}
+    </div>
   </div>
   <div class="code-container">
     <div class="line-numbers">${lineNumbersHtml}</div>
     <div class="code-content"><code>${codeHtml}</code></div>
   </div>
+  ${copyButtonRuntime()}
 </body>
 </html>`;
 }
@@ -379,6 +525,7 @@ export function renderJsonToHtml(content: string, filename: string): string {
     }
     
     .json-header {
+      --copy-button-accent: #34d399;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -418,6 +565,13 @@ export function renderJsonToHtml(content: string, filename: string): string {
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
+
+    .header-actions {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 0.75rem;
+    }
     
     .json-content {
       padding: 1.5rem;
@@ -451,6 +605,8 @@ export function renderJsonToHtml(content: string, filename: string): string {
       background: rgba(52, 211, 153, 0.3);
       border-radius: 4px;
     }
+
+${COPY_BUTTON_STYLES}
   </style>
 </head>
 <body>
@@ -462,11 +618,15 @@ export function renderJsonToHtml(content: string, filename: string): string {
       </svg>
       <span class="file-name">${escapeHtml(filename)}</span>
     </div>
-    <span class="language-badge">JSON</span>
+    <div class="header-actions">
+      <span class="language-badge">JSON</span>
+      ${buildCopyButton(formattedJson)}
+    </div>
   </div>
   <div class="json-content">
     <pre>${highlighted}</pre>
   </div>
+  ${copyButtonRuntime()}
 </body>
 </html>`;
 }
