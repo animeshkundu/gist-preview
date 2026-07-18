@@ -23,6 +23,29 @@ insertion prefers `</head>`, then the opening `<body>`, then the opening
 content is not duplicated, and the full-document wrapper for content without
 an `<html>` element remains unchanged.
 
+## Per-File Raw Content Copy
+
+The gist action toolbar must provide a standalone Copy button for the currently
+selected file, including single-file gists where the file selector is hidden.
+Activating the button writes the selected file's unrendered `content` value to
+the Clipboard API; it must never copy generated preview markup.
+
+After a successful write, the button displays a Check icon and `Copied` for two
+seconds before returning to its Copy state. The confirmation belongs to the
+file that was copied, so switching files immediately presents the new file's
+Copy state. Repeated copies replace the pending reset timer, and the timer is
+cleared when the component unmounts. The button has an accessible label at all
+responsive sizes and is disabled when no file is selected.
+
+Clipboard write failures must leave the button in its Copy state and surface an
+error toast rather than showing a success-shaped confirmation. Component tests
+cover raw-content copying, transient confirmation reset, selected-file
+behavior, the no-selection state, and clipboard rejection.
+
+References:
+- [Clipboard.writeText()](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText)
+- [React `useEffect` cleanup](https://react.dev/reference/react/useEffect)
+
 ## When to Create a Spec
 
 Create a new spec when:
