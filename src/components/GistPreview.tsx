@@ -1,12 +1,13 @@
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
-import { GistData, assemblePreviewHtml, getFilesByType } from '@/lib/gistApi';
+import { assemblePreviewHtml, getFilesByType } from '@/lib/gistApi';
 import { getRenderedContent, getInferredType } from '@/lib/contentRenderer';
+import type { GistData } from '@/types';
 import { PreviewFrame } from './PreviewFrame';
 import { FileSelector } from './FileSelector';
 import { ViewportToggle, Viewport } from './ViewportToggle';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ArrowLeft, Link, Code, Eye, ArrowSquareOut, X } from '@phosphor-icons/react';
+import { ArrowLeft, Link, Code, Eye, ArrowSquareOut, X, Copy, Check } from '@phosphor-icons/react';
 import { buildGistPreviewUrl } from '@/lib/parseGistUrl';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -24,7 +25,9 @@ export function GistPreview({ gist, selectedFile, onSelectFile, onBack, initialF
   const [viewport, setViewport] = useState<Viewport>('desktop');
   const [showCode, setShowCode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(initialFullscreen || lockedFullscreen);
+  const [copiedFilename, setCopiedFilename] = useState<string | null>(null);
   const fullscreenIframeRef = useRef<HTMLIFrameElement>(null);
+  const copyResetTimeoutRef = useRef<number | undefined>(undefined);
 
   const files = useMemo(() => Object.values(gist.files), [gist.files]);
   const filesByType = useMemo(() => getFilesByType(gist.files), [gist.files]);
@@ -52,6 +55,23 @@ export function GistPreview({ gist, selectedFile, onSelectFile, onBack, initialF
     toast.success('Link copied to clipboard');
   };
 
+  const handleCopyFile = useCallback(async (content: string, filename: string) => {
+    window.clearTimeout(copyResetTimeoutRef.current);
+    setCopiedFilename(null);
+
+    try {
+      await navigator.clipboard.writeText(content);
+    } catch {
+      toast.error('Unable to copy file contents');
+      return;
+    }
+
+    setCopiedFilename(filename);
+    copyResetTimeoutRef.current = window.setTimeout(() => {
+      setCopiedFilename(null);
+    }, 2000);
+  }, []);
+
   const handleOpenOriginal = () => {
     window.open(gist.html_url, '_blank');
   };
@@ -74,6 +94,12 @@ export function GistPreview({ gist, selectedFile, onSelectFile, onBack, initialF
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isFullscreen, lockedFullscreen]);
+
+  useEffect(() => {
+    return () => window.clearTimeout(copyResetTimeoutRef.current);
+  }, []);
+
+  const isCurrentFileCopied = copiedFilename === currentFile?.filename;
 
   return (
     <>
@@ -184,6 +210,30 @@ export function GistPreview({ gist, selectedFile, onSelectFile, onBack, initialF
               <>
                 <Code weight="bold" className="w-4 h-4" />
                 Raw
+              </>
+            )}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={currentFile
+              ? () => void handleCopyFile(currentFile.content, currentFile.filename)
+              : undefined
+            }
+            disabled={!currentFile}
+            aria-label={isCurrentFileCopied ? 'Copied file contents' : 'Copy file contents'}
+            aria-live="polite"
+            className="gap-1.5"
+          >
+            {isCurrentFileCopied ? (
+              <>
+                <Check weight="bold" className="w-4 h-4" />
+                <span className="hidden sm:inline">Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy weight="bold" className="w-4 h-4" />
+                <span className="hidden sm:inline">Copy</span>
               </>
             )}
           </Button>

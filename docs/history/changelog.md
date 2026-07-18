@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-07-18
+
+### Added
+- Added an accessible toolbar Copy action that writes the selected gist file's raw content to the clipboard for both single-file and multi-file gists.
+- Added transient per-file `Copied` feedback, timer cleanup, disabled no-selection behavior, and explicit clipboard failure feedback with component coverage.
+
 ## 2026-07-17
 
 ### Fixed
