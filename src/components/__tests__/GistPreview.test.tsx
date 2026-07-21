@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { GistPreview } from '../GistPreview';
-import { GistData } from '@/lib/gistApi';
+import type { GistData } from '@/types';
 import React from 'react';
+import { toast } from 'sonner';
 
 vi.mock('framer-motion', () => ({
   motion: {
@@ -241,6 +242,60 @@ describe('GistPreview', () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalled();
   });
 
+  it('should copy the selected file raw content and show confirmation', async () => {
+    const baseGist = createGist();
+    const selectedContent = 'Copy this exact raw text.\n';
+    const gist = createGist({
+      files: {
+        ...baseGist.files,
+        'notes.txt': {
+          filename: 'notes.txt',
+          type: 'text/plain',
+          language: 'Text',
+          raw_url: 'https://example.com/notes.txt',
+          size: selectedContent.length,
+          content: selectedContent,
+        },
+      },
+    });
+
+    render(
+      <GistPreview
+        gist={gist}
+        selectedFile="notes.txt"
+        onSelectFile={mockOnSelectFile}
+        onBack={mockOnBack}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy raw content' }));
+
+    await waitFor(() => {
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(selectedContent);
+      expect(toast.success).toHaveBeenCalledWith('Raw content copied to clipboard');
+    });
+  });
+
+  it('should show an error when raw content cannot be copied', async () => {
+    vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error('Clipboard unavailable'));
+
+    render(
+      <GistPreview
+        gist={createGist()}
+        selectedFile="index.html"
+        onSelectFile={mockOnSelectFile}
+        onBack={mockOnBack}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy raw content' }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith('Unable to copy raw content');
+    });
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it('should enter fullscreen mode', () => {
     render(
       <GistPreview
@@ -349,6 +404,7 @@ describe('GistPreview', () => {
     );
 
     expect(screen.getByTestId('preview-frame')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy raw content' })).toBeDisabled();
   });
 
   it('should handle gist with multiple files', () => {

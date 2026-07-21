@@ -23,6 +23,18 @@ insertion prefers `</head>`, then the opening `<body>`, then the opening
 content is not duplicated, and the full-document wrapper for content without
 an `<html>` element remains unchanged.
 
+## Copy Raw Gist Content
+
+The `GistPreview` toolbar provides a Copy action for the active gist file. It
+copies the selected file's unmodified `content` through the Clipboard API and
+shows a success toast only after the write completes. Clipboard failures show
+an error toast, and the action is disabled when no file is selected.
+
+Because `FileSelector` controls the active file, the same toolbar action covers
+every file in a multi-file gist as well as single-file gists where no selector
+tabs are rendered. Component tests verify the selected content, success and
+failure feedback, and the disabled null-selection state.
+
 ## When to Create a Spec
 
 Create a new spec when:
