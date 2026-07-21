@@ -65,6 +65,7 @@ App
 │       ├── FileSelector (tabs with type badges)
 │       ├── ActionBar
 │       │   ├── Raw/Preview toggle
+│       │   ├── Copy raw content button
 │       │   ├── Screenshot button
 │       │   ├── Share button
 │       │   └── GitHub button
@@ -415,6 +416,13 @@ else:
   - Normal mode
   - Fullscreen button available
 ```
+
+**Copy Raw Content**:
+- Copies the active file's unmodified `content` with
+  `navigator.clipboard.writeText`
+- Shows a success toast after the clipboard write completes
+- Shows an error toast if the Clipboard API rejects the write
+- Is disabled when `selectedFile` does not resolve to a gist file
 
 **Screenshot Implementation**:
 ```typescript

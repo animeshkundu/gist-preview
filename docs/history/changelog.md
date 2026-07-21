@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-07-21
+
+### Added
+- Added a responsive Copy action to the gist preview toolbar that writes the active file's raw content to the clipboard and reports success or failure with a toast.
+- Added component coverage for copying a selected file, clipboard rejection feedback, and the disabled state when no file is selected.
+
 ## 2026-07-17
 
 ### Fixed

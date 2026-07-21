@@ -1,12 +1,13 @@
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
-import { GistData, assemblePreviewHtml, getFilesByType } from '@/lib/gistApi';
+import { assemblePreviewHtml, getFilesByType } from '@/lib/gistApi';
+import type { GistData } from '@/types';
 import { getRenderedContent, getInferredType } from '@/lib/contentRenderer';
 import { PreviewFrame } from './PreviewFrame';
 import { FileSelector } from './FileSelector';
 import { ViewportToggle, Viewport } from './ViewportToggle';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ArrowLeft, Link, Code, Eye, ArrowSquareOut, X } from '@phosphor-icons/react';
+import { ArrowLeft, Link, Code, Copy, Eye, ArrowSquareOut, X } from '@phosphor-icons/react';
 import { buildGistPreviewUrl } from '@/lib/parseGistUrl';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -51,6 +52,17 @@ export function GistPreview({ gist, selectedFile, onSelectFile, onBack, initialF
     navigator.clipboard.writeText(url);
     toast.success('Link copied to clipboard');
   };
+
+  const handleCopyRaw = useCallback(async () => {
+    if (!currentFile) return;
+
+    try {
+      await navigator.clipboard.writeText(currentFile.content);
+      toast.success('Raw content copied to clipboard');
+    } catch {
+      toast.error('Unable to copy raw content');
+    }
+  }, [currentFile]);
 
   const handleOpenOriginal = () => {
     window.open(gist.html_url, '_blank');
@@ -186,6 +198,17 @@ export function GistPreview({ gist, selectedFile, onSelectFile, onBack, initialF
                 Raw
               </>
             )}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleCopyRaw}
+            disabled={!currentFile}
+            className="gap-1.5"
+            aria-label="Copy raw content"
+          >
+            <Copy weight="bold" className="w-4 h-4" />
+            <span className="hidden sm:inline">Copy</span>
           </Button>
           <Button variant="ghost" size="sm" onClick={handleCopyLink} className="gap-1.5">
             <Link weight="bold" className="w-4 h-4" />
