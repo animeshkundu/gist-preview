@@ -12,6 +12,7 @@ Specifications serve as the **source of truth** for how features should work. AI
 |------|-------------|
 | [TECH_SPECS.md](../TECH_SPECS.md) | Comprehensive technical architecture and implementation details |
 | [PRD.md](../PRD.md) | Product requirements and design decisions |
+| [file-export.md](file-export.md) | Per-file and gist-wide copy/download behavior |
 
 ## HTML Preview Assembly
 

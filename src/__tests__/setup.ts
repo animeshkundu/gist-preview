@@ -55,6 +55,16 @@ Object.assign(navigator, {
   },
 });
 
+Object.defineProperty(URL, 'createObjectURL', {
+  writable: true,
+  value: vi.fn(() => 'blob:mock-url'),
+});
+
+Object.defineProperty(URL, 'revokeObjectURL', {
+  writable: true,
+  value: vi.fn(),
+});
+
 class ClipboardItemMock {
   constructor(public items: Record<string, Blob>) {}
 }

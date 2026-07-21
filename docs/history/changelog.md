@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-07-21
+
+### Added
+- Added selected-file `Copy raw` and `Download` actions to the gist preview with success and failure toasts.
+- Added gist-wide `Copy all` and `Download all as .zip` actions.
+- Added a dependency-free stored ZIP writer with UTF-8 filenames, CRC-32 integrity metadata, and temporary object URL cleanup.
+
 ## 2026-07-17
 
 ### Fixed
