@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { GistPreview } from '../GistPreview';
-import { GistData } from '@/lib/gistApi';
+import { downloadBlob } from '@/lib/fileExport';
+import type { GistData } from '@/types';
 import React from 'react';
+import { toast } from 'sonner';
 
 vi.mock('framer-motion', () => ({
   motion: {
@@ -17,6 +19,14 @@ vi.mock('sonner', () => ({
     error: vi.fn(),
   },
 }));
+
+vi.mock('@/lib/fileExport', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/fileExport')>();
+  return {
+    ...actual,
+    downloadBlob: vi.fn(),
+  };
+});
 
 vi.mock('@/components/PreviewFrame', () => {
   return {
@@ -71,8 +81,39 @@ describe('GistPreview', () => {
     ...overrides,
   });
 
+  const createMultiFileGist = (): GistData =>
+    createGist({
+      files: {
+        'index.html': {
+          filename: 'index.html',
+          type: 'text/html',
+          language: 'HTML',
+          raw_url: 'https://example.com/index.html',
+          size: 100,
+          content: '<!DOCTYPE html>',
+        },
+        'styles.css': {
+          filename: 'styles.css',
+          type: 'text/css',
+          language: 'CSS',
+          raw_url: 'https://example.com/styles.css',
+          size: 50,
+          content: 'body {}',
+        },
+        'app.js': {
+          filename: 'app.js',
+          type: 'application/javascript',
+          language: 'JavaScript',
+          raw_url: 'https://example.com/app.js',
+          size: 30,
+          content: 'console.log("hi");',
+        },
+      },
+    });
+
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(navigator.clipboard.writeText).mockResolvedValue(undefined);
     Object.defineProperty(window, 'location', {
       value: { origin: 'http://localhost:3000', pathname: '/', search: '', href: 'http://localhost:3000/' },
       writable: true,
@@ -241,6 +282,131 @@ describe('GistPreview', () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalled();
   });
 
+  it('should copy the selected file raw content and show a confirmation', async () => {
+    render(
+      <GistPreview
+        gist={createMultiFileGist()}
+        selectedFile="styles.css"
+        onSelectFile={mockOnSelectFile}
+        onBack={mockOnBack}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy raw' }));
+
+    await waitFor(() => {
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('body {}');
+      expect(toast.success).toHaveBeenCalledWith('Copied styles.css');
+    });
+  });
+
+  it('should download the selected file and show a confirmation', () => {
+    render(
+      <GistPreview
+        gist={createMultiFileGist()}
+        selectedFile="styles.css"
+        onSelectFile={mockOnSelectFile}
+        onBack={mockOnBack}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+
+    expect(downloadBlob).toHaveBeenCalledWith(
+      'styles.css',
+      expect.any(Blob)
+    );
+    expect(toast.success).toHaveBeenCalledWith('Downloaded styles.css');
+  });
+
+  it('should copy every file raw content and show a confirmation', async () => {
+    render(
+      <GistPreview
+        gist={createMultiFileGist()}
+        selectedFile="index.html"
+        onSelectFile={mockOnSelectFile}
+        onBack={mockOnBack}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy all' }));
+
+    await waitFor(() => {
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+        '<!DOCTYPE html>\n\nbody {}\n\nconsole.log("hi");'
+      );
+      expect(toast.success).toHaveBeenCalledWith('Copied all files');
+    });
+  });
+
+  it('should download every file as gist.zip and show a confirmation', () => {
+    render(
+      <GistPreview
+        gist={createMultiFileGist()}
+        selectedFile="index.html"
+        onSelectFile={mockOnSelectFile}
+        onBack={mockOnBack}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download all as .zip' })
+    );
+
+    expect(downloadBlob).toHaveBeenCalledWith('gist.zip', expect.any(Blob));
+    expect(toast.success).toHaveBeenCalledWith('Downloaded gist.zip');
+  });
+
+  it('should report clipboard failures without showing success', async () => {
+    vi.mocked(navigator.clipboard.writeText)
+      .mockRejectedValueOnce(new Error('Clipboard blocked'))
+      .mockRejectedValueOnce(new Error('Clipboard blocked'));
+    render(
+      <GistPreview
+        gist={createMultiFileGist()}
+        selectedFile="index.html"
+        onSelectFile={mockOnSelectFile}
+        onBack={mockOnBack}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy raw' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Could not copy index.html')
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy all' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Could not copy all files')
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('should report file and ZIP download failures', () => {
+    vi.mocked(downloadBlob).mockImplementation(() => {
+      throw new Error('Download blocked');
+    });
+    render(
+      <GistPreview
+        gist={createMultiFileGist()}
+        selectedFile="index.html"
+        onSelectFile={mockOnSelectFile}
+        onBack={mockOnBack}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download all as .zip' })
+    );
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'Could not download index.html'
+    );
+    expect(toast.error).toHaveBeenCalledWith('Could not download gist.zip');
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it('should enter fullscreen mode', () => {
     render(
       <GistPreview
@@ -349,37 +515,12 @@ describe('GistPreview', () => {
     );
 
     expect(screen.getByTestId('preview-frame')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy raw' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled();
   });
 
   it('should handle gist with multiple files', () => {
-    const gist = createGist({
-      files: {
-        'index.html': {
-          filename: 'index.html',
-          type: 'text/html',
-          language: 'HTML',
-          raw_url: 'https://example.com/index.html',
-          size: 100,
-          content: '<!DOCTYPE html>',
-        },
-        'styles.css': {
-          filename: 'styles.css',
-          type: 'text/css',
-          language: 'CSS',
-          raw_url: 'https://example.com/styles.css',
-          size: 50,
-          content: 'body {}',
-        },
-        'app.js': {
-          filename: 'app.js',
-          type: 'application/javascript',
-          language: 'JavaScript',
-          raw_url: 'https://example.com/app.js',
-          size: 30,
-          content: 'console.log("hi");',
-        },
-      },
-    });
+    const gist = createMultiFileGist();
 
     render(
       <GistPreview

@@ -1,15 +1,31 @@
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
-import { GistData, assemblePreviewHtml, getFilesByType } from '@/lib/gistApi';
+import { assemblePreviewHtml, getFilesByType } from '@/lib/gistApi';
 import { getRenderedContent, getInferredType } from '@/lib/contentRenderer';
+import {
+  concatenateFileContents,
+  createZipArchive,
+  downloadBlob,
+} from '@/lib/fileExport';
 import { PreviewFrame } from './PreviewFrame';
 import { FileSelector } from './FileSelector';
 import { ViewportToggle, Viewport } from './ViewportToggle';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ArrowLeft, Link, Code, Eye, ArrowSquareOut, X } from '@phosphor-icons/react';
+import {
+  ArrowLeft,
+  Link,
+  Code,
+  CopySimple,
+  DownloadSimple,
+  Eye,
+  ArrowSquareOut,
+  FileZip,
+  X,
+} from '@phosphor-icons/react';
 import { buildGistPreviewUrl } from '@/lib/parseGistUrl';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
+import type { GistData, GistFile } from '@/types';
 
 interface GistPreviewProps {
   gist: GistData;
@@ -55,6 +71,49 @@ export function GistPreview({ gist, selectedFile, onSelectFile, onBack, initialF
   const handleOpenOriginal = () => {
     window.open(gist.html_url, '_blank');
   };
+
+  const handleCopyRaw = useCallback(async (file: GistFile) => {
+    try {
+      await navigator.clipboard.writeText(file.content);
+      toast.success(`Copied ${file.filename}`);
+    } catch {
+      toast.error(`Could not copy ${file.filename}`);
+    }
+  }, []);
+
+  const handleDownloadFile = useCallback((file: GistFile) => {
+    try {
+      downloadBlob(
+        file.filename,
+        new Blob([file.content], { type: file.type })
+      );
+      toast.success(`Downloaded ${file.filename}`);
+    } catch {
+      toast.error(`Could not download ${file.filename}`);
+    }
+  }, []);
+
+  const handleCopyAll = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(concatenateFileContents(files));
+      toast.success('Copied all files');
+    } catch {
+      toast.error('Could not copy all files');
+    }
+  }, [files]);
+
+  const handleDownloadAll = useCallback(() => {
+    try {
+      const archive = createZipArchive(files);
+      downloadBlob(
+        'gist.zip',
+        new Blob([archive], { type: 'application/zip' })
+      );
+      toast.success('Downloaded gist.zip');
+    } catch {
+      toast.error('Could not download gist.zip');
+    }
+  }, [files]);
 
   const handleFullscreen = useCallback(() => {
     setIsFullscreen(true);
@@ -168,7 +227,7 @@ export function GistPreview({ gist, selectedFile, onSelectFile, onBack, initialF
           onSelect={onSelectFile}
         />
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             variant={showCode ? 'secondary' : 'ghost'}
             size="sm"
@@ -194,6 +253,52 @@ export function GistPreview({ gist, selectedFile, onSelectFile, onBack, initialF
           <Button variant="ghost" size="sm" onClick={handleOpenOriginal} className="gap-1.5">
             <ArrowSquareOut weight="bold" className="w-4 h-4" />
             <span className="hidden sm:inline">GitHub</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={
+              currentFile
+                ? () => void handleCopyRaw(currentFile)
+                : undefined
+            }
+            disabled={!currentFile}
+            className="gap-1.5"
+          >
+            <CopySimple weight="bold" className="w-4 h-4" />
+            Copy raw
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={
+              currentFile
+                ? () => handleDownloadFile(currentFile)
+                : undefined
+            }
+            disabled={!currentFile}
+            className="gap-1.5"
+          >
+            <DownloadSimple weight="bold" className="w-4 h-4" />
+            Download
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void handleCopyAll()}
+            className="gap-1.5"
+          >
+            <CopySimple weight="bold" className="w-4 h-4" />
+            Copy all
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleDownloadAll}
+            className="gap-1.5"
+          >
+            <FileZip weight="bold" className="w-4 h-4" />
+            Download all as .zip
           </Button>
         </div>
       </div>
